@@ -104,7 +104,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
         <div class="step">Step 1</div>
         <h2>When should he ring?</h2>
         <p class="hint" id="cal-hint">Calls run from 1 to 24 December. Weekday calls are in the evening, after school. All times are UK time.</p>
-        <div class="rush" id="cal-key" style="display:none"><b>🚨 Last hour: half price, just £4.99</b><span class="rush-clock" id="rush-clock" role="timer" aria-live="off"></span><span id="rush-line">Still time for tonight. Pick a time up to 8.45pm. When the clock hits zero, tonight's calls are gone.</span></div>
+        <div class="rush" id="cal-key" style="display:none"><b>🚨 Last hour: half price, just £4.99</b><span class="rush-clock" id="rush-clock" role="timer" aria-live="off"></span><span id="rush-line">Father Christmas is squeezing in a few last calls before he sets off. Pick a time up to 9.15pm. When the clock hits zero, tonight's calls are gone.</span></div>
         <p style="margin:0 0 16px"><a href="#" id="code-toggle" class="small" style="color:var(--snow-dim)">Have a code?</a><span id="code-wrap" style="display:none"><label for="code">Got a Founding Family code? <span class="opt">(optional)</span></label><input id="code" autocomplete="off" style="max-width:260px;text-transform:uppercase"></span></p>
         <p class="picked" id="ff-note" style="display:none;margin:0 0 14px">Founding Family calls are in November, so pick any evening below. You're in the right place.</p>
         <div class="cal" id="cal" role="group" aria-label="Choose a day"></div>
@@ -187,19 +187,19 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     else new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
     return p.year < 2026 || (p.year === 2026 && p.month <= 11);
   }
-  // 24 Dec 2026 (Ruby): last hour. Calls to 8.45pm, 15 min notice, half price with Stripe code LASTHOUR until booking closes at 8.30pm.
-  // 24 Dec 2026 (Ruby): Christmas Day calls, 10am to 5pm, half price. Hidden until XMAS_ON is true (preview: ?xmasday=1); then shows from 8.30pm tonight.
+  // 24 Dec 2026 (Ruby): last hour. Calls to 9.15pm, 15 min notice, half price on its own Stripe links until booking closes at 9pm.
+  // 24 Dec 2026 (Ruby): Christmas Day calls, 10am to 5pm, half price. Hidden until XMAS_ON is true (preview: ?xmasday=1); then shows from 9pm tonight.
   var XMAS_ON = false;
   function xmasDay() {
     if (qs.get("xmasday") === "1") return true;
     if (!XMAS_ON) return false;
     var p = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
-    var m = p.hour * 60 + p.minute; return p.year === 2026 && p.month === 12 && ((p.day === 24 && m >= 1230) || (p.day === 25 && m < 1005));
+    var m = p.hour * 60 + p.minute; return p.year === 2026 && p.month === 12 && ((p.day === 24 && m >= 1260) || (p.day === 25 && m < 1005));
   }
   function lastHour() {
     if (xmasDay()) return false;
     var p = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
-    return p.year === 2026 && p.month === 12 && p.day === 24 && p.hour * 60 + p.minute < 1230;
+    return p.year === 2026 && p.month === 12 && p.day === 24 && p.hour * 60 + p.minute < 1260;
   }
   function payFor(code, sibling) {   // -> {key, url, code}
     var sib = sibling && code !== "FOUNDINGFAMILY", key = (sib ? "sib_" : "") + (isEarly() ? "early" : "full");
@@ -245,7 +245,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function slotsFor(d) {
     var dow = new Date(Date.UTC(2026, month - 1, d)).getUTCDay(), weekend = dow === 0 || dow === 6 || (month === 12 && d === 24), out = [];
     if (month === 12 && d === 25) { for (var x = 600; x <= 1020; x += 15) { var xh = Math.floor(x / 60), xm = String(x % 60).padStart(2, "0"); out.push({ id: "2026-12-25T" + String(xh).padStart(2, "0") + ":" + xm, label: (xh > 12 ? xh - 12 : xh) + ":" + xm + (xh >= 12 ? "pm" : "am") }); } return out; }
-    for (var m = (weekend ? 9 : 16) * 60; m <= (month === 12 && d === 24 ? 20 : 19) * 60 + 45; m += 15) {
+    for (var m = (weekend ? 9 : 16) * 60; m <= (month === 12 && d === 24 ? 1275 : 1185); m += 15) {
       var hh = String(Math.floor(m / 60)).padStart(2, "0"), mm = String(m % 60).padStart(2, "0");
       out.push({ id: "2026-" + month + "-" + String(d).padStart(2, "0") + "T" + hh + ":" + mm, label: (m >= 780 ? Math.floor(m / 60) - 12 : Math.floor(m / 60)) + ":" + mm + (m >= 720 ? "pm" : "am") });
     }
