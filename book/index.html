@@ -298,7 +298,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     var n = ukNow();
     [].forEach.call(document.querySelectorAll("#times .time"), function (b) {
       var id = b.dataset.id, left = (+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - 60 - n.mins;
-      b.querySelector("small").textContent = !(month === 12 && day === 24 && n.d === 24) ? "" : left <= 1 ? "Closing now" : left <= 60 ? "Closes in " + left + " min" : "Last chance";
+      b.querySelector("small").textContent = !(month === 12 && day === 24 && n.d === 24) ? "" : left <= 1 ? "Closing now" : left <= 60 ? "Closes in " + left + " min" : (left >= 900 - n.mins && left <= 1020 - n.mins) ? "🔥 Selling fast" : "";
     });
   }
   function tick() {
