@@ -104,7 +104,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
         <div class="step">Step 1</div>
         <h2>When should he ring?</h2>
         <p class="hint" id="cal-hint">Calls run from 1 to 24 December. Weekday calls are in the evening, after school. All times are UK time.</p>
-        <div class="rush" id="cal-key" style="display:none"><b>🚨 Last hour: half price calls</b><span class="rush-clock" id="rush-clock" role="timer" aria-live="off"></span><span id="rush-line">Still time for tonight. Pick a time up to 8.45pm. When the clock hits zero, booking closes until next Christmas.</span></div>
+        <div class="rush" id="cal-key" style="display:none"><b>🚨 Last hour: half price, just £4.99</b><span class="rush-clock" id="rush-clock" role="timer" aria-live="off"></span><span id="rush-line">Still time for tonight. Pick a time up to 8.45pm. When the clock hits zero, tonight's calls are gone.</span></div>
         <p style="margin:0 0 16px"><a href="#" id="code-toggle" class="small" style="color:var(--snow-dim)">Have a code?</a><span id="code-wrap" style="display:none"><label for="code">Got a Founding Family code? <span class="opt">(optional)</span></label><input id="code" autocomplete="off" style="max-width:260px;text-transform:uppercase"></span></p>
         <p class="picked" id="ff-note" style="display:none;margin:0 0 14px">Founding Family calls are in November, so pick any evening below. You're in the right place.</p>
         <div class="cal" id="cal" role="group" aria-label="Choose a day"></div>
@@ -291,6 +291,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function drawTimes() {
     var t = document.getElementById("times"); t.innerHTML = "";
     slotsFor(day).forEach(function (s) {
+      if (lastHour() && month === 12 && isPastSlot(day, s.id)) return;   // 24 Dec last hour: only show times still open
       var b = document.createElement("button"); b.type = "button"; b.className = "time"; b.textContent = s.label; b.dataset.id = s.id; b.appendChild(document.createElement("small")); b.setAttribute("aria-pressed", "false");
       if (full[s.id]) { b.disabled = true; b.title = "Fully booked"; }
       if (isPastSlot(day, s.id)) { b.disabled = true; b.title = "This time has passed"; }
@@ -319,6 +320,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     if (left % 60 === 0) tagTimes();
   }
   tick(); setInterval(tick, 1000);
+  if (lastHour() && month === 12) { var eveBtn = cal.querySelector('.day[data-d="24"]'); if (eveBtn && !eveBtn.disabled) eveBtn.click(); [].forEach.call(cal.querySelectorAll(".day, .blank, .dow"), function (x) { if (x !== eveBtn) x.style.display = "none"; }); if (eveBtn) { eveBtn.style.gridColumn = "1 / -1"; eveBtn.style.color = "#fff"; eveBtn.innerHTML = "Tonight<small>Christmas Eve</small>"; } document.getElementById("cal-hint").textContent = "Tonight, Christmas Eve. All times are UK time."; }
   fetch(API + "/slots").then(function (r) { return r.json(); }).then(function (d) { (d.full || []).forEach(function (k) { full[k] = 1; }); if (day) drawTimes(); markPopular(); }).catch(function () {});
 
   function v(id) { return document.getElementById(id).value.trim(); }
