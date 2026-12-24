@@ -195,7 +195,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function payFor(code, sibling) {   // -> {key, url, code}
     var sib = sibling && code !== "FOUNDINGFAMILY", key = (sib ? "sib_" : "") + (isEarly() ? "early" : "full");
     var c = (sib && code === "SIBLINGS25") ? "" : code;   // the sibling price already has the 25% off
-    if (lastHour() && code !== "FOUNDINGFAMILY") return { key: key, pence: Math.floor(PENCE[key] / 2), url: LINKS[key], code: "LASTHOUR", half: true };
+    if (lastHour() && code !== "FOUNDINGFAMILY") return { key: key, pence: sib ? 374 : 499, url: sib ? "https://buy.stripe.com/fZu8wQf7d8NI3gN0GA1RC05" : "https://buy.stripe.com/eVq3cw1gn4xs5oV2OI1RC04", code: "", half: true };
     return { key: key, pence: PENCE[key], url: LINKS[key], code: c };
   }
   window.hnpPayFor = payFor;
