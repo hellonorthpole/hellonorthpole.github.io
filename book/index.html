@@ -188,19 +188,28 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     return p.year < 2026 || (p.year === 2026 && p.month <= 11);
   }
   // 24 Dec 2026 (Ruby): last hour. Calls to 8.45pm, 15 min notice, half price with Stripe code LASTHOUR until booking closes at 8.30pm.
+  // 24 Dec 2026 (Ruby): Christmas Day calls, 10am to 5pm, half price. Hidden until XMAS_ON is true (preview: ?xmasday=1); then shows from 8.30pm tonight.
+  var XMAS_ON = false;
+  function xmasDay() {
+    if (qs.get("xmasday") === "1") return true;
+    if (!XMAS_ON) return false;
+    var p = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
+    var m = p.hour * 60 + p.minute; return p.year === 2026 && p.month === 12 && ((p.day === 24 && m >= 1230) || (p.day === 25 && m < 1005));
+  }
   function lastHour() {
+    if (xmasDay()) return false;
     var p = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
     return p.year === 2026 && p.month === 12 && p.day === 24 && p.hour * 60 + p.minute < 1230;
   }
   function payFor(code, sibling) {   // -> {key, url, code}
     var sib = sibling && code !== "FOUNDINGFAMILY", key = (sib ? "sib_" : "") + (isEarly() ? "early" : "full");
     var c = (sib && code === "SIBLINGS25") ? "" : code;   // the sibling price already has the 25% off
-    if (lastHour() && code !== "FOUNDINGFAMILY") return { key: key, pence: sib ? 374 : 499, url: sib ? "https://buy.stripe.com/fZu8wQf7d8NI3gN0GA1RC05" : "https://buy.stripe.com/eVq3cw1gn4xs5oV2OI1RC04", code: "", half: true };
+    if ((lastHour() || xmasDay()) && code !== "FOUNDINGFAMILY") return { key: key, pence: sib ? 374 : 499, url: sib ? "https://buy.stripe.com/fZu8wQf7d8NI3gN0GA1RC05" : "https://buy.stripe.com/eVq3cw1gn4xs5oV2OI1RC04", code: "", half: true };
     return { key: key, pence: PENCE[key], url: LINKS[key], code: c };
   }
   window.hnpPayFor = payFor;
   if (!isEarly()) { document.getElementById("price-now").textContent = "£9.99"; document.getElementById("price-when").textContent = "per child."; }
-  if (lastHour()) { document.getElementById("price-now").innerHTML = '<s style="opacity:.6;font-weight:400">£9.99</s> £4.99'; document.getElementById("price-when").textContent = "per child. Half price for the last hour."; }   // 20 Nov 2026: price shown before booking
+  if (lastHour() || xmasDay()) { document.getElementById("price-now").innerHTML = '<s style="opacity:.6;font-weight:400">£9.99</s> £4.99'; document.getElementById("price-when").textContent = xmasDay() ? "per child. Half price for Christmas Day." : "per child. Half price for the last hour."; }   // 20 Nov 2026: price shown before booking
   var paidNow = qs.get("paid") || "", session = qs.get("session_id") || paidNow;
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -235,6 +244,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function codeVal() { return document.getElementById("code").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); }
   function slotsFor(d) {
     var dow = new Date(Date.UTC(2026, month - 1, d)).getUTCDay(), weekend = dow === 0 || dow === 6 || (month === 12 && d === 24), out = [];
+    if (month === 12 && d === 25) { for (var x = 600; x <= 1020; x += 15) { var xh = Math.floor(x / 60), xm = String(x % 60).padStart(2, "0"); out.push({ id: "2026-12-25T" + String(xh).padStart(2, "0") + ":" + xm, label: (xh > 12 ? xh - 12 : xh) + ":" + xm + (xh >= 12 ? "pm" : "am") }); } return out; }
     for (var m = (weekend ? 9 : 16) * 60; m <= (month === 12 && d === 24 ? 20 : 19) * 60 + 45; m += 15) {
       var hh = String(Math.floor(m / 60)).padStart(2, "0"), mm = String(m % 60).padStart(2, "0");
       out.push({ id: "2026-" + month + "-" + String(d).padStart(2, "0") + "T" + hh + ":" + mm, label: (m >= 780 ? Math.floor(m / 60) - 12 : Math.floor(m / 60)) + ":" + mm + (m >= 720 ? "pm" : "am") });
@@ -247,7 +257,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     var p = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
     return { y: p.year, m: p.month, d: p.day, mins: p.hour * 60 + p.minute };
   }
-  function notice() { var n = ukNow(); return n.y === 2026 && n.m === 12 && n.d === 24 ? 15 : 60; }   // minutes before the call that booking closes
+  function notice() { var n = ukNow(); return n.y === 2026 && n.m === 12 && (n.d === 24 || n.d === 25) ? 15 : 60; }   // minutes before the call that booking closes
   function isPastDay(d) { var n = ukNow(); return 2026 < n.y || (2026 === n.y && (month < n.m || (month === n.m && d < n.d))); }
   function isPastSlot(d, id) { var n = ukNow(); if (isPastDay(d)) return true; if (!(2026 === n.y && month === n.m && d === n.d)) return false; return (+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) < n.mins + notice(); }
   var cal = document.getElementById("cal");
@@ -260,7 +270,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     document.getElementById("cal-key").style.display = ff ? "none" : "block";
     cal.setAttribute("aria-label", ff ? "Choose a day in November" : "Choose a day in December");
     ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(function (n) { var e = document.createElement("div"); e.className = "dow"; e.textContent = n; cal.appendChild(e); });
-    var first = ff ? 3 : 1, last = ff ? 30 : 24, lead = (new Date(Date.UTC(2026, month - 1, first)).getUTCDay() + 6) % 7;
+    var first = ff ? 3 : 1, last = ff ? 30 : xmasDay() ? 25 : 24, lead = (new Date(Date.UTC(2026, month - 1, first)).getUTCDay() + 6) % 7;
     for (var i = 0; i < lead; i++) { var b = document.createElement("div"); b.className = "blank"; cal.appendChild(b); }
     for (var d = first; d <= last; d++) (function (d) {
       var eve = month === 12 && d === 24, hol = month === 12 && d >= 19, btn = document.createElement("button"); btn.type = "button"; btn.className = "day" + (eve ? " eve" : "") + (hol ? " hol" : ""); btn.dataset.d = d;
@@ -291,7 +301,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function drawTimes() {
     var t = document.getElementById("times"); t.innerHTML = "";
     slotsFor(day).forEach(function (s) {
-      if (lastHour() && month === 12 && isPastSlot(day, s.id)) return;   // 24 Dec last hour: only show times still open
+      if ((lastHour() || xmasDay()) && month === 12 && isPastSlot(day, s.id)) return;   // 24 Dec last hour: only show times still open
       var b = document.createElement("button"); b.type = "button"; b.className = "time"; b.textContent = s.label; b.dataset.id = s.id; b.appendChild(document.createElement("small")); b.setAttribute("aria-pressed", "false");
       if (full[s.id]) { b.disabled = true; b.title = "Fully booked"; }
       if (isPastSlot(day, s.id)) { b.disabled = true; b.title = "This time has passed"; }
@@ -311,6 +321,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     });
   }
   function tick() {
+    if (xmasDay()) { var xb = document.getElementById("cal-key"); xb.style.display = month === 12 ? "block" : "none"; xb.querySelector("b").textContent = "🎄 He's home! Christmas Day calls, half price, just £4.99"; document.getElementById("rush-clock").textContent = ""; document.getElementById("rush-line").textContent = "The sleigh is parked, the reindeer are fast asleep, and Father Christmas has his feet up. Now he'd love to hear all about Christmas Day."; return; }
     var n = ukNow(), box = document.getElementById("cal-key"), all = slotsFor(24), id = all[all.length - 1].id;
     var left = ((+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - notice() - n.mins) * 60 - new Date().getSeconds();
     var on = month === 12 && n.y === 2026 && n.m === 12 && n.d === 24 && left > 0; box.style.display = on ? "block" : "none";
@@ -320,7 +331,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     if (left % 60 === 0) tagTimes();
   }
   tick(); setInterval(tick, 1000);
-  if (lastHour() && month === 12) { var eveBtn = cal.querySelector('.day[data-d="24"]'); if (eveBtn && !eveBtn.disabled) eveBtn.click(); [].forEach.call(cal.querySelectorAll(".day, .blank, .dow"), function (x) { if (x !== eveBtn) x.style.display = "none"; }); if (eveBtn) { eveBtn.style.gridColumn = "1 / -1"; eveBtn.style.color = "#fff"; eveBtn.innerHTML = "Tonight<small>Christmas Eve</small>"; } document.getElementById("cal-hint").textContent = "Tonight, Christmas Eve. All times are UK time."; }
+  if ((lastHour() || xmasDay()) && month === 12) { var eveBtn = cal.querySelector('.day[data-d="' + (xmasDay() ? 25 : 24) + '"]'); if (eveBtn && !eveBtn.disabled) eveBtn.click(); [].forEach.call(cal.querySelectorAll(".day, .blank, .dow"), function (x) { if (x !== eveBtn) x.style.display = "none"; }); if (eveBtn) { eveBtn.style.gridColumn = "1 / -1"; eveBtn.style.color = "#fff"; eveBtn.innerHTML = xmasDay() ? "Christmas Day<small>Friday 25 December</small>" : "Tonight<small>Christmas Eve</small>"; } document.getElementById("cal-hint").textContent = xmasDay() ? "Christmas Day, 10am to 5pm. All times are UK time." : "Tonight, Christmas Eve. All times are UK time."; }
   fetch(API + "/slots").then(function (r) { return r.json(); }).then(function (d) { (d.full || []).forEach(function (k) { full[k] = 1; }); if (day) drawTimes(); markPopular(); }).catch(function () {});
 
   function v(id) { return document.getElementById(id).value.trim(); }
@@ -329,7 +340,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     var err = document.getElementById("err"), go = document.getElementById("go"); err.textContent = "";
     if (!slot) { err.textContent = "Please choose a day and a time in Step 1."; document.getElementById("cal").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     var body = { slot: slot, child_name: v("child_name"), age: v("age"), pronounce: v("pronounce"), proud: v("proud"), wishes: v("wishes"), nudge: v("nudge"), avoid: v("avoid"),
-                 parent_name: v("parent_name"), grownup_title: v("grownup_title"), phone: v("phone"), email: v("email"), code: codeVal() || (lastHour() ? "LASTHOUR" : ""), consent: document.getElementById("consent").checked, website: v("website"), session_id: session };
+                 parent_name: v("parent_name"), grownup_title: v("grownup_title"), phone: v("phone"), email: v("email"), code: codeVal() || (lastHour() || xmasDay() ? "LASTHOUR" : ""), consent: document.getElementById("consent").checked, website: v("website"), session_id: session };
     go.disabled = true; go.textContent = "Sending it to the North Pole…";
     fetch(API + "/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
