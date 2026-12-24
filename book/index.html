@@ -66,6 +66,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 .day.pop small{color:var(--gold-soft);font-weight:700}
 .cal-key{margin:10px 0 18px;font-size:12.5px;color:var(--snow-faint)}
 .cal-key b{color:var(--gold-soft)}
+.rush{margin:12px 0 20px;padding:16px 14px;border-radius:14px;text-align:center;color:#fff;font-size:15px;line-height:1.45;background:linear-gradient(180deg,#D6283C,#A3162A);border:1px solid #FF6B7A}
+.rush b{display:block;font-size:18px}
+.rush-clock{display:block;margin:4px 0;font-size:34px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.time small{display:block;font-size:11.5px;font-weight:700;color:#FF9AA5;line-height:1.3}
+.time:disabled small{display:none}
+.time[aria-pressed="true"] small{color:#7A0F1E}
 .picked{margin-top:14px;font-weight:700;color:var(--gold-soft)}
 .consent{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--snow-dim);text-transform:none;letter-spacing:0;font-weight:400}
 .consent input{width:20px;height:20px;margin-top:3px;flex:none;accent-color:var(--gold)}
@@ -98,7 +104,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
         <div class="step">Step 1</div>
         <h2>When should he ring?</h2>
         <p class="hint" id="cal-hint">Calls run from 1 to 24 December. Weekday calls are in the evening, after school. All times are UK time.</p>
-        <p class="cal-key" id="cal-key" style="display:none">🔥 <b>Last chance:</b> today is the last day he can ring. His final call is 7:45pm, so <b style="color:#FF8A96">book by 6:45pm</b>.</p>
+        <div class="rush" id="cal-key" style="display:none"><b>🚨 Last chance to book</b><span class="rush-clock" id="rush-clock" role="timer" aria-live="off"></span><span id="rush-line">His final calls are today. When the clock hits zero, booking closes until next Christmas.</span></div>
         <p style="margin:0 0 16px"><a href="#" id="code-toggle" class="small" style="color:var(--snow-dim)">Have a code?</a><span id="code-wrap" style="display:none"><label for="code">Got a Founding Family code? <span class="opt">(optional)</span></label><input id="code" autocomplete="off" style="max-width:260px;text-transform:uppercase"></span></p>
         <p class="picked" id="ff-note" style="display:none;margin:0 0 14px">Founding Family calls are in November, so pick any evening below. You're in the right place.</p>
         <div class="cal" id="cal" role="group" aria-label="Choose a day"></div>
@@ -277,7 +283,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function drawTimes() {
     var t = document.getElementById("times"); t.innerHTML = "";
     slotsFor(day).forEach(function (s) {
-      var b = document.createElement("button"); b.type = "button"; b.className = "time"; b.textContent = s.label; b.setAttribute("aria-pressed", "false");
+      var b = document.createElement("button"); b.type = "button"; b.className = "time"; b.textContent = s.label; b.dataset.id = s.id; b.appendChild(document.createElement("small")); b.setAttribute("aria-pressed", "false");
       if (full[s.id]) { b.disabled = true; b.title = "Fully booked"; }
       if (isPastSlot(day, s.id)) { b.disabled = true; b.title = "This time has passed"; }
       b.onclick = function () { slot = s.id; [].forEach.call(t.querySelectorAll(".time"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
@@ -285,7 +291,26 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
       t.appendChild(b);
     });
     document.getElementById("picked").textContent = "";
+    tagTimes();
   }
+  // 24 Dec 2026 (Ruby: more urgency). All true: each time closes 1 hour before the call, and the clock runs to the last bookable time.
+  function tagTimes() {
+    var n = ukNow();
+    [].forEach.call(document.querySelectorAll("#times .time"), function (b) {
+      var id = b.dataset.id, left = (+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - 60 - n.mins;
+      b.querySelector("small").textContent = !(month === 12 && day === 24 && n.d === 24) ? "" : left <= 1 ? "Closing now" : left <= 60 ? "Closes in " + left + " min" : "Last chance";
+    });
+  }
+  function tick() {
+    var n = ukNow(), box = document.getElementById("cal-key"), all = slotsFor(24), id = all[all.length - 1].id;
+    var left = ((+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - 60 - n.mins) * 60 - new Date().getSeconds();
+    var on = month === 12 && n.y === 2026 && n.m === 12 && n.d === 24 && left > 0; box.style.display = on ? "block" : "none";
+    if (!on) return;
+    function p(x) { return String(x).padStart(2, "0"); }
+    document.getElementById("rush-clock").textContent = p(Math.floor(left / 3600)) + ":" + p(Math.floor(left / 60) % 60) + ":" + p(left % 60);
+    if (left % 60 === 0) tagTimes();
+  }
+  tick(); setInterval(tick, 1000);
   fetch(API + "/slots").then(function (r) { return r.json(); }).then(function (d) { (d.full || []).forEach(function (k) { full[k] = 1; }); if (day) drawTimes(); markPopular(); }).catch(function () {});
 
   function v(id) { return document.getElementById(id).value.trim(); }
