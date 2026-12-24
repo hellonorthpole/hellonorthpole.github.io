@@ -104,7 +104,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
         <div class="step">Step 1</div>
         <h2>When should he ring?</h2>
         <p class="hint" id="cal-hint">Calls run from 1 to 24 December. Weekday calls are in the evening, after school. All times are UK time.</p>
-        <div class="rush" id="cal-key" style="display:none"><b>🚨 Last chance to book</b><span class="rush-clock" id="rush-clock" role="timer" aria-live="off"></span><span id="rush-line">His final calls are today. When the clock hits zero, booking closes until next Christmas.</span></div>
+        <div class="rush" id="cal-key" style="display:none"><b>🚨 Last hour: half price calls</b><span class="rush-clock" id="rush-clock" role="timer" aria-live="off"></span><span id="rush-line">Still time for tonight. Pick a time up to 8.45pm. When the clock hits zero, booking closes until next Christmas.</span></div>
         <p style="margin:0 0 16px"><a href="#" id="code-toggle" class="small" style="color:var(--snow-dim)">Have a code?</a><span id="code-wrap" style="display:none"><label for="code">Got a Founding Family code? <span class="opt">(optional)</span></label><input id="code" autocomplete="off" style="max-width:260px;text-transform:uppercase"></span></p>
         <p class="picked" id="ff-note" style="display:none;margin:0 0 14px">Founding Family calls are in November, so pick any evening below. You're in the right place.</p>
         <div class="cal" id="cal" role="group" aria-label="Choose a day"></div>
@@ -187,13 +187,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     else new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
     return p.year < 2026 || (p.year === 2026 && p.month <= 11);
   }
+  // 24 Dec 2026 (Ruby): last hour. Calls to 8.45pm, 15 min notice, half price with Stripe code LASTHOUR until booking closes at 8.30pm.
+  function lastHour() {
+    var p = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
+    return p.year === 2026 && p.month === 12 && p.day === 24 && p.hour * 60 + p.minute < 1230;
+  }
   function payFor(code, sibling) {   // -> {key, url, code}
     var sib = sibling && code !== "FOUNDINGFAMILY", key = (sib ? "sib_" : "") + (isEarly() ? "early" : "full");
     var c = (sib && code === "SIBLINGS25") ? "" : code;   // the sibling price already has the 25% off
+    if (lastHour() && code !== "FOUNDINGFAMILY") return { key: key, pence: Math.floor(PENCE[key] / 2), url: LINKS[key], code: "LASTHOUR", half: true };
     return { key: key, pence: PENCE[key], url: LINKS[key], code: c };
   }
   window.hnpPayFor = payFor;
-  if (!isEarly()) { document.getElementById("price-now").textContent = "£9.99"; document.getElementById("price-when").textContent = "per child."; }   // 20 Nov 2026: price shown before booking
+  if (!isEarly()) { document.getElementById("price-now").textContent = "£9.99"; document.getElementById("price-when").textContent = "per child."; }
+  if (lastHour()) { document.getElementById("price-now").innerHTML = '<s style="opacity:.6;font-weight:400">£9.99</s> £4.99'; document.getElementById("price-when").textContent = "per child. Half price for the last hour."; }   // 20 Nov 2026: price shown before booking
   var paidNow = qs.get("paid") || "", session = qs.get("session_id") || paidNow;
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -209,9 +216,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     } else {
       var pf = payFor(codeVal(), document.getElementById("sibling").checked), amt = "£" + (pf.pence / 100).toFixed(2);
       document.getElementById("pay-title").innerHTML = "<b>One last step: pay " + amt + " to confirm.</b>";
-      document.getElementById("pay-note").textContent = (pf.code ? "Your code is already filled in, so it comes off at checkout. " : "") +
-        "Pay now to confirm your call.";
-      document.getElementById("pay-btn").textContent = "Pay " + (pf.code ? "" : amt + " ") + "and confirm";
+      document.getElementById("pay-note").textContent = (pf.half ? "Your half price is already taken off. " : pf.code ? "Your code is already filled in, so it comes off at checkout. " : "") +
+        (pf.half ? "Please pay now, so Father Christmas can ring on time." : "Pay now to confirm your call.");
+      document.getElementById("pay-btn").textContent = "Pay " + (pf.code && !pf.half ? "" : amt + " ") + "and confirm";
     }
     document.getElementById("form-wrap").style.display = "none"; document.getElementById("done").style.display = "block"; window.scrollTo(0, 0);
   }
@@ -228,7 +235,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function codeVal() { return document.getElementById("code").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); }
   function slotsFor(d) {
     var dow = new Date(Date.UTC(2026, month - 1, d)).getUTCDay(), weekend = dow === 0 || dow === 6 || (month === 12 && d === 24), out = [];
-    for (var m = (weekend ? 9 : 16) * 60; m <= 19 * 60 + 45; m += 15) {
+    for (var m = (weekend ? 9 : 16) * 60; m <= (month === 12 && d === 24 ? 20 : 19) * 60 + 45; m += 15) {
       var hh = String(Math.floor(m / 60)).padStart(2, "0"), mm = String(m % 60).padStart(2, "0");
       out.push({ id: "2026-" + month + "-" + String(d).padStart(2, "0") + "T" + hh + ":" + mm, label: (m >= 780 ? Math.floor(m / 60) - 12 : Math.floor(m / 60)) + ":" + mm + (m >= 720 ? "pm" : "am") });
     }
@@ -240,8 +247,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     var p = {}; new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = +x.value; });
     return { y: p.year, m: p.month, d: p.day, mins: p.hour * 60 + p.minute };
   }
+  function notice() { var n = ukNow(); return n.y === 2026 && n.m === 12 && n.d === 24 ? 15 : 60; }   // minutes before the call that booking closes
   function isPastDay(d) { var n = ukNow(); return 2026 < n.y || (2026 === n.y && (month < n.m || (month === n.m && d < n.d))); }
-  function isPastSlot(d, id) { var n = ukNow(); if (isPastDay(d)) return true; if (!(2026 === n.y && month === n.m && d === n.d)) return false; return (+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) < n.mins + 60; }
+  function isPastSlot(d, id) { var n = ukNow(); if (isPastDay(d)) return true; if (!(2026 === n.y && month === n.m && d === n.d)) return false; return (+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) < n.mins + notice(); }
   var cal = document.getElementById("cal");
   function drawCal() {
     var ff = codeVal() === FF; month = ff ? 11 : 12; day = null; slot = null; cal.innerHTML = "";
@@ -297,13 +305,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
   function tagTimes() {
     var n = ukNow();
     [].forEach.call(document.querySelectorAll("#times .time"), function (b) {
-      var id = b.dataset.id, left = (+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - 60 - n.mins;
+      var id = b.dataset.id, left = (+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - notice() - n.mins;
       b.querySelector("small").textContent = !(month === 12 && day === 24 && n.d === 24) ? "" : left <= 1 ? "Closing now" : left <= 60 ? "Closes in " + left + " min" : (left >= 900 - n.mins && left <= 1020 - n.mins) ? "🔥 Selling fast" : "";
     });
   }
   function tick() {
     var n = ukNow(), box = document.getElementById("cal-key"), all = slotsFor(24), id = all[all.length - 1].id;
-    var left = ((+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - 60 - n.mins) * 60 - new Date().getSeconds();
+    var left = ((+id.slice(11, 13)) * 60 + (+id.slice(14, 16)) - notice() - n.mins) * 60 - new Date().getSeconds();
     var on = month === 12 && n.y === 2026 && n.m === 12 && n.d === 24 && left > 0; box.style.display = on ? "block" : "none";
     if (!on) return;
     function p(x) { return String(x).padStart(2, "0"); }
@@ -319,7 +327,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
     var err = document.getElementById("err"), go = document.getElementById("go"); err.textContent = "";
     if (!slot) { err.textContent = "Please choose a day and a time in Step 1."; document.getElementById("cal").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     var body = { slot: slot, child_name: v("child_name"), age: v("age"), pronounce: v("pronounce"), proud: v("proud"), wishes: v("wishes"), nudge: v("nudge"), avoid: v("avoid"),
-                 parent_name: v("parent_name"), grownup_title: v("grownup_title"), phone: v("phone"), email: v("email"), code: codeVal(), consent: document.getElementById("consent").checked, website: v("website"), session_id: session };
+                 parent_name: v("parent_name"), grownup_title: v("grownup_title"), phone: v("phone"), email: v("email"), code: codeVal() || (lastHour() ? "LASTHOUR" : ""), consent: document.getElementById("consent").checked, website: v("website"), session_id: session };
     go.disabled = true; go.textContent = "Sending it to the North Pole…";
     fetch(API + "/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
